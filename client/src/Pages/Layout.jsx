@@ -3,7 +3,6 @@ import { Outlet } from "react-router-dom";
 import Navbar from "../Components/Navbar";
 import { useSelector } from "react-redux";
 import { Loader2 } from "lucide-react";
-import Login from "./Login";
 import { Navigate } from "react-router-dom";
 
 const Layout = () => {

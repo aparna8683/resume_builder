@@ -225,9 +225,12 @@ const Hero = () => {
               </svg>
             </Link>
 
-            <button className="flex items-center gap-2 border border-slate-400 hover:bg-indigo-50 transition rounded-full px-7 h-12 text-slate-700">
+            <Link
+              to="/demo"
+              className="flex items-center gap-2 border border-slate-400 hover:bg-indigo-50 transition rounded-full px-7 h-12 text-slate-700"
+            >
               <span>Try demo</span>
-            </button>
+            </Link>
           </div>
 
           {/* Tagline */}

@@ -4,7 +4,7 @@ import api from "../configs/api";
 import {
   ArrowLeft, Briefcase, ChevronLeft, ChevronRight, Download, Eye, EyeOff,
   FileText, FolderGit2, GraduationCap, Loader2, Share2, Sparkles, User,
-  Save, CheckCircle, ExternalLink,
+  Save, CheckCircle,
 } from "lucide-react";
 
 import PersonalInfoForm from "../Components/PersonalInfoForm";
@@ -18,7 +18,7 @@ import Projects from "../Components/Projects";
 import Skills from "../Components/Skills";
 import { dummyResumeData } from "../assets/assets";
 import toast from "react-hot-toast";
-import { preparePdfExport } from "../utils/pdfExport";
+import { exportResumePdf } from "../utils/pdfExport";
 
 const ResumeBuilder = () => {
   const { resumeId } = useParams();
@@ -38,7 +38,18 @@ const ResumeBuilder = () => {
   const saveInFlightRef = useRef(false);
   const saveQueuedRef = useRef(false);
 
-  useEffect(() => { resumeDataRef.current = resumeData; }, [resumeData]);
+  useEffect(() => {
+    resumeDataRef.current = resumeData;
+    if (resumeData?.title) {
+      document.title = `${resumeData.title} | Builder`;
+    }
+  }, [resumeData]);
+
+  useEffect(() => {
+    return () => {
+      document.title = "Resumify.ai - AI Resume Suite";
+    };
+  }, []);
 
   const sections = [
     { id: "personal", name: "Personal", icon: User },
@@ -106,7 +117,20 @@ const ResumeBuilder = () => {
             resumeDataRef.current = data.resume;
             setResumeData(data.resume);
           } else {
-            // An edit landed while this request was saving. Persist the newer snapshot too.
+            // An edit landed while this request was saving. Preserve uploaded image URL
+            // if the image wasn't changed again, then persist the newer snapshot.
+            const uploadedImage = data.resume.personal_info?.image;
+            if (isFileImage && uploadedImage && resumeDataRef.current.personal_info?.image === imageValue) {
+              const merged = {
+                ...resumeDataRef.current,
+                personal_info: {
+                  ...resumeDataRef.current.personal_info,
+                  image: uploadedImage,
+                },
+              };
+              resumeDataRef.current = merged;
+              setResumeData(merged);
+            }
             saveQueuedRef.current = true;
           }
         }
@@ -140,10 +164,10 @@ const ResumeBuilder = () => {
         resumeId,
         resumeData: { public: nextPublicState },
       });
-      const updated = data?.resume || { ...resumeDataRef.current, public: nextPublicState };
-      resumeDataRef.current = { ...resumeDataRef.current, ...updated };
-      setResumeData((prev) => ({ ...prev, ...updated }));
-      toast.success(nextPublicState ? "Resume is now public." : "Resume is now private.");
+      const nextPublic = data?.resume?.public ?? nextPublicState;
+      resumeDataRef.current = { ...resumeDataRef.current, public: nextPublic };
+      setResumeData((prev) => ({ ...prev, public: nextPublic }));
+      toast.success(nextPublic ? "Resume is now public." : "Resume is now private.");
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to update visibility");
     } finally {
@@ -158,10 +182,15 @@ const ResumeBuilder = () => {
         await navigator.share({ title: resumeData.title || "My Resume", text: `Check out my resume - ${resumeData.title}`, url: resumeURL });
         return;
       }
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+    }
+
+    try {
       await navigator.clipboard.writeText(resumeURL);
       toast.success("Public link copied to clipboard!");
-    } catch (error) {
-      if (error?.name !== "AbortError") toast.error("Could not share the link. Please copy it from the address bar.");
+    } catch {
+      toast.error("Could not copy the link automatically.");
     }
   };
 
@@ -169,56 +198,18 @@ const ResumeBuilder = () => {
     if (isDownloading) return;
     const resumeElement = document.getElementById("resume-preview");
     if (!resumeElement) return toast.error("Preview is not ready");
-    let container = null;
     try {
       setIsDownloading(true);
       toast.loading("Preparing high-quality PDF...", { id: "pdf" });
-      await document.fonts?.ready;
-      const { default: html2pdf } = await import("html2pdf.js");
-      const exportElement = resumeElement.cloneNode(true);
-      container = document.createElement("div");
-      container.className = "resume-pdf-export-container";
-      container.appendChild(exportElement);
-      document.body.appendChild(container);
-      preparePdfExport(exportElement);
-
-      const name = resumeData.personal_info?.full_name?.trim() || "Resume";
-      const cleanFileName = `${name.replace(/\s+/g, "_")}_Resume.pdf`.replace(/[\\/:*?"<>|]+/g, "");
-      const options = {
-        margin: 0,
-        filename: cleanFileName,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          allowTaint: false,
-          backgroundColor: "#ffffff",
-          logging: false,
-          scrollX: 0,
-          scrollY: 0,
-          onclone: (clonedDocument) => {
-            // The live export node is transparent and out of the way.
-            // Make only the html2canvas clone visible at the viewport origin.
-            const clonedContainer = clonedDocument.querySelector(".resume-pdf-export-container");
-            if (clonedContainer) {
-              clonedContainer.style.left = "0";
-              clonedContainer.style.top = "0";
-              clonedContainer.style.opacity = "1";
-              clonedContainer.style.visibility = "visible";
-              clonedContainer.style.zIndex = "99999";
-            }
-          },
-        },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
-        pagebreak: { mode: ["css", "legacy"], avoid: ["section", "header", ".avoid-page-break"] },
-      };
-      await html2pdf().set(options).from(exportElement).save();
+      await exportResumePdf({
+        element: resumeElement,
+        fullName: resumeData.personal_info?.full_name,
+      });
       toast.success("Downloaded successfully!", { id: "pdf" });
     } catch (error) {
       console.error("PDF export failed:", error);
       toast.error("Download failed. You can also print with Ctrl+P.", { id: "pdf" });
     } finally {
-      if (container?.parentNode) container.parentNode.removeChild(container);
       setIsDownloading(false);
     }
   };
@@ -226,9 +217,30 @@ const ResumeBuilder = () => {
   const handleLoadSampleData = () => {
     const sample = dummyResumeData[0];
     const next = {
-      ...resumeDataRef.current, personal_info: sample.personal_info,
-      professional_summary: sample.professional_summary, experience: sample.experience,
-      education: sample.education, project: sample.project, skills: sample.skills,
+      ...resumeDataRef.current,
+      personal_info: { ...sample.personal_info },
+      professional_summary: sample.professional_summary,
+      experience: sample.experience.map((exp) => ({
+        company: exp.company,
+        position: exp.position,
+        start_date: exp.start_date,
+        end_date: exp.is_current ? "" : exp.end_date,
+        description: exp.description,
+        is_current: exp.is_current,
+      })),
+      education: sample.education.map((edu) => ({
+        institution: edu.institution,
+        degree: edu.degree,
+        field: edu.field,
+        gpa: edu.gpa,
+        graduation_date: edu.graduation_date,
+      })),
+      project: sample.project.map((proj) => ({
+        name: proj.name,
+        type: proj.type,
+        description: proj.description,
+      })),
+      skills: [...sample.skills],
     };
     resumeDataRef.current = next;
     setResumeData(next);
@@ -241,7 +253,7 @@ const ResumeBuilder = () => {
 
   return (
     <div className="min-h-screen bg-slate-50/70 pb-16">
-      <div className="sticky top-14 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 py-2.5">
+      <div className="sticky top-16 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 py-2.5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link to="/app" className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition p-1.5 rounded-lg hover:bg-slate-100"><ArrowLeft className="size-4" /><span className="max-md:hidden">Dashboard</span></Link>
@@ -260,7 +272,7 @@ const ResumeBuilder = () => {
       </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden sticky top-28">
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden lg:sticky lg:top-32">
             <div className="relative h-1.5 bg-slate-100 w-full overflow-hidden"><div className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300" style={{ width: `${((activeSectionIndex + 1) / sections.length) * 100}%` }} /></div>
             <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
               <div className="flex items-center gap-1">{sections.map((sec, idx) => { const Icon = sec.icon; const isActive = activeSectionIndex === idx; return <button key={sec.id} type="button" onClick={() => setActiveSectionIndex(idx)} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 ${isActive ? "bg-indigo-50 text-indigo-700 shadow-2xs border border-indigo-200" : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"}`}><Icon className="size-3.5" /><span className="hidden sm:inline">{sec.name}</span></button>; })}</div>

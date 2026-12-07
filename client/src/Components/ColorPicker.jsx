@@ -1,9 +1,17 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Check, Palette } from "lucide-react";
 
+const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+
 const ColorPicker = ({ selectedColor, onChange }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const safeSelectedColor = HEX_COLOR_REGEX.test(selectedColor || "") ? selectedColor : "#4F46E5";
+  const [hexDraft, setHexDraft] = useState(safeSelectedColor);
   const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    setHexDraft(safeSelectedColor);
+  }, [safeSelectedColor]);
 
   const colors = [
     { name: "Indigo", value: "#4F46E5" },
@@ -81,14 +89,25 @@ const ColorPicker = ({ selectedColor, onChange }) => {
             <span className="text-xs text-slate-500 font-medium">Custom:</span>
             <input
               type="color"
-              value={selectedColor || "#4F46E5"}
-              onChange={(e) => onChange(e.target.value)}
+              value={safeSelectedColor}
+              onChange={(e) => {
+                setHexDraft(e.target.value);
+                onChange(e.target.value);
+              }}
               className="size-7 rounded-lg border border-slate-200 cursor-pointer p-0.5"
             />
             <input
               type="text"
-              value={selectedColor || ""}
-              onChange={(e) => onChange(e.target.value)}
+              value={hexDraft}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setHexDraft(raw);
+                const normalized = raw.startsWith("#") ? raw : `#${raw}`;
+                if (HEX_COLOR_REGEX.test(normalized)) {
+                  onChange(normalized);
+                }
+              }}
+              onBlur={() => setHexDraft(safeSelectedColor)}
               placeholder="#4F46E5"
               className="flex-1 text-xs px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-mono uppercase text-slate-700"
             />

@@ -123,6 +123,82 @@ export const enhanceJobDescription = async (req, res) => {
   }
 };
 
+const toSafeString = (value, maxLength) =>
+  typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+
+export const sanitizeParsedResume = (parsedData) => {
+  const source = parsedData && typeof parsedData === "object" && !Array.isArray(parsedData) ? parsedData : {};
+  const info = source.personal_info && typeof source.personal_info === "object" && !Array.isArray(source.personal_info)
+    ? source.personal_info
+    : {};
+
+  const experience = Array.isArray(source.experience)
+    ? source.experience
+        .filter((item) => item && typeof item === "object" && !Array.isArray(item))
+        .slice(0, 30)
+        .map((item) => {
+          const rawEnd = toSafeString(item.end_date, 80);
+          const endIndicatesCurrent = /^(present|current|now|ongoing)$/i.test(rawEnd);
+          const isCurrent = Boolean(item.is_current) || endIndicatesCurrent;
+          return {
+            company: toSafeString(item.company, 160),
+            position: toSafeString(item.position, 160),
+            start_date: toSafeString(item.start_date, 80),
+            end_date: isCurrent ? "" : rawEnd,
+            description: toSafeString(item.description, 8000),
+            is_current: isCurrent,
+          };
+        })
+    : [];
+
+  const project = Array.isArray(source.project)
+    ? source.project
+        .filter((item) => item && typeof item === "object" && !Array.isArray(item))
+        .slice(0, 30)
+        .map((item) => ({
+          name: toSafeString(item.name, 160),
+          type: toSafeString(item.type, 120),
+          description: toSafeString(item.description, 8000),
+        }))
+    : [];
+
+  const education = Array.isArray(source.education)
+    ? source.education
+        .filter((item) => item && typeof item === "object" && !Array.isArray(item))
+        .slice(0, 30)
+        .map((item) => ({
+          institution: toSafeString(item.institution, 200),
+          degree: toSafeString(item.degree, 160),
+          field: toSafeString(item.field, 160),
+          gpa: toSafeString(item.gpa, 40),
+          graduation_date: toSafeString(item.graduation_date, 80),
+        }))
+    : [];
+
+  return {
+    professional_summary: toSafeString(source.professional_summary, 5000),
+    skills: Array.isArray(source.skills)
+      ? source.skills
+          .filter((item) => typeof item === "string")
+          .map((item) => item.trim().slice(0, 100))
+          .filter(Boolean)
+          .slice(0, 100)
+      : [],
+    personal_info: {
+      full_name: toSafeString(info.full_name, 120),
+      profession: toSafeString(info.profession, 160),
+      email: toSafeString(info.email, 254),
+      phone: toSafeString(info.phone, 40),
+      location: toSafeString(info.location, 160),
+      linkedin: toSafeString(info.linkedin, 500),
+      website: toSafeString(info.website, 500),
+    },
+    experience,
+    project,
+    education,
+  };
+};
+
 export const uploadResume = async (req, res) => {
   try {
     const { resumeText, title } = req.body ?? {};
@@ -176,22 +252,7 @@ export const uploadResume = async (req, res) => {
       parsedData = fallbackExtractResumeData(resumeText);
     }
 
-    const safeData = {
-      professional_summary: typeof parsedData.professional_summary === "string" ? parsedData.professional_summary.slice(0, 5000) : "",
-      skills: Array.isArray(parsedData.skills) ? parsedData.skills.filter((item) => typeof item === "string").slice(0, 100) : [],
-      personal_info: {
-        full_name: parsedData.personal_info?.full_name || "",
-        profession: parsedData.personal_info?.profession || "",
-        email: parsedData.personal_info?.email || "",
-        phone: parsedData.personal_info?.phone || "",
-        location: parsedData.personal_info?.location || "",
-        linkedin: parsedData.personal_info?.linkedin || "",
-        website: parsedData.personal_info?.website || "",
-      },
-      experience: Array.isArray(parsedData.experience) ? parsedData.experience.slice(0, 30) : [],
-      project: Array.isArray(parsedData.project) ? parsedData.project.slice(0, 30) : [],
-      education: Array.isArray(parsedData.education) ? parsedData.education.slice(0, 30) : [],
-    };
+    const safeData = sanitizeParsedResume(parsedData);
 
     const newResume = await Resume.create({
       userId: req.userId,

@@ -13,15 +13,25 @@ import {
   FileText,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { preparePdfExport } from "../utils/pdfExport";
+import { exportResumePdf } from "../utils/pdfExport";
+import { dummyResumeData } from "../assets/assets";
+import TemplateSelector from "../Components/TemplateSelector";
+import ColorPicker from "../Components/ColorPicker";
 
-const Preview = () => {
+const Preview = ({ demoMode = false }) => {
   const { resumeId } = useParams();
-  const [isLoading, setIsLoading] = useState(true);
-  const [resumeData, setResumeData] = useState(null);
+  const [isLoading, setIsLoading] = useState(!demoMode);
+  const [resumeData, setResumeData] = useState(() => (demoMode ? dummyResumeData[0] : null));
   const [isDownloading, setIsDownloading] = useState(false);
 
   const loadResume = useCallback(async () => {
+    if (demoMode) {
+      const sample = dummyResumeData[0];
+      setResumeData(sample);
+      document.title = `${sample.title || "Resume"} | Interactive Demo`;
+      setIsLoading(false);
+      return;
+    }
     try {
       setIsLoading(true);
       const { data } = await api.get(`/api/resume/public/${resumeId}`);
@@ -35,11 +45,17 @@ const Preview = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [resumeId]);
+  }, [resumeId, demoMode]);
 
   useEffect(() => {
     loadResume();
   }, [loadResume]);
+
+  useEffect(() => {
+    return () => {
+      document.title = "Resumify.ai - AI Resume Suite";
+    };
+  }, []);
 
   const handleDownload = async () => {
     if (isDownloading) return;
@@ -49,66 +65,18 @@ const Preview = () => {
       return;
     }
 
-    let container = null;
     try {
       setIsDownloading(true);
       toast.loading("Preparing PDF...", { id: "pdf-pub" });
-
-      await document.fonts?.ready;
-
-      const { default: html2pdf } = await import("html2pdf.js");
-      const exportElement = resumeElement.cloneNode(true);
-
-      container = document.createElement("div");
-      container.className = "resume-pdf-export-container";
-      container.appendChild(exportElement);
-      document.body.appendChild(container);
-
-      preparePdfExport(exportElement);
-
-      const name = resumeData.personal_info?.full_name?.trim() || "Resume";
-      const cleanFileName = `${name.replace(/\s+/g, "_")}_Resume.pdf`.replace(
-        /[\\/:*?"<>|]+/g,
-        ""
-      );
-
-      const options = {
-        margin: 0,
-        filename: cleanFileName,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          allowTaint: false,
-          backgroundColor: "#ffffff",
-          logging: false,
-          scrollX: 0,
-          scrollY: 0,
-          onclone: (clonedDocument) => {
-            // The live export node is transparent and out of the way.
-            // Make only the html2canvas clone visible at the viewport origin.
-            const clonedContainer = clonedDocument.querySelector(".resume-pdf-export-container");
-            if (clonedContainer) {
-              clonedContainer.style.left = "0";
-              clonedContainer.style.top = "0";
-              clonedContainer.style.opacity = "1";
-              clonedContainer.style.visibility = "visible";
-              clonedContainer.style.zIndex = "99999";
-            }
-          },
-        },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
-        pagebreak: { mode: ["css", "legacy"], avoid: ["section", "header", ".avoid-page-break"] },
-      };
-      await html2pdf().set(options).from(exportElement).save();
+      await exportResumePdf({
+        element: resumeElement,
+        fullName: resumeData.personal_info?.full_name,
+      });
       toast.success("Downloaded successfully!", { id: "pdf-pub" });
     } catch (error) {
       console.error(error);
       toast.error("Download failed", { id: "pdf-pub" });
     } finally {
-      if (container?.parentNode) {
-        container.parentNode.removeChild(container);
-      }
       setIsDownloading(false);
     }
   };
@@ -122,11 +90,15 @@ const Preview = () => {
         });
         return;
       }
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+    }
+
+    try {
       await navigator.clipboard.writeText(window.location.href);
       toast.success("Link copied to clipboard!");
     } catch {
-      await navigator.clipboard.writeText(window.location.href);
-      toast.success("Link copied!");
+      toast.error("Could not copy the link automatically.");
     }
   };
 
@@ -190,18 +162,34 @@ const Preview = () => {
               <h1 className="text-sm font-bold text-slate-900 leading-tight">
                 {resumeData.personal_info?.full_name || resumeData.title || "Resume"}
               </h1>
-              <span className="text-[10px] text-slate-400 font-medium">Public Candidate Profile</span>
+              <span className="text-[10px] text-slate-400 font-medium">
+                {demoMode ? "Interactive Sample Demo" : "Public Candidate Profile"}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleShare}
-              className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl transition cursor-pointer shadow-2xs"
-            >
-              <Share2 className="size-3.5" />
-              <span className="max-sm:hidden">Share</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {demoMode && (
+              <>
+                <TemplateSelector
+                  selectedTemplate={resumeData.template}
+                  onChange={(template) => setResumeData((prev) => ({ ...prev, template }))}
+                />
+                <ColorPicker
+                  selectedColor={resumeData.accent_color}
+                  onChange={(accent_color) => setResumeData((prev) => ({ ...prev, accent_color }))}
+                />
+              </>
+            )}
+            {!demoMode && (
+              <button
+                onClick={handleShare}
+                className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl transition cursor-pointer shadow-2xs"
+              >
+                <Share2 className="size-3.5" />
+                <span className="max-sm:hidden">Share</span>
+              </button>
+            )}
 
             <button
               onClick={() => window.print()}

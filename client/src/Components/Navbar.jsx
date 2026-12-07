@@ -26,8 +26,8 @@ const Navbar = () => {
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
 
   return (
-    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200/80 shadow-xs transition-all">
-      <nav className="flex items-center justify-between max-w-7xl mx-auto px-4 sm:px-6 py-3">
+    <header className="sticky top-0 z-40 h-16 bg-white/80 backdrop-blur-md border-b border-slate-200/80 shadow-xs transition-all">
+      <nav className="flex items-center justify-between h-full max-w-7xl mx-auto px-4 sm:px-6">
         {/* Brand */}
         <Link to="/" className="shrink-0 rounded-xl transition-transform hover:scale-[1.02]" aria-label="Resumify.ai home">
           <img src="/logo.svg" alt="Resumify.ai — AI Resume Suite" className="h-10 sm:h-11 w-auto" />
@@ -42,13 +42,13 @@ const Navbar = () => {
             <FileText className="size-3.5 text-indigo-500" />
             Dashboard
           </Link>
-          <a
-            href="/#features"
+          <Link
+            to="/#features"
             className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white transition-all"
           >
             <Sparkles className="size-3.5 text-amber-500" />
             Features
-          </a>
+          </Link>
         </div>
 
         {/* User profile & actions */}

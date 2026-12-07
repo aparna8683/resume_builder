@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from "react";
+import toast from "react-hot-toast";
 import {
   User2, Mail, Phone, MapPin, Briefcase, Linkedin, Globe,
   Upload, Trash2, Sparkles,
@@ -56,11 +57,13 @@ const PersonalInfoForm = ({ data = {}, onChange, removeBackground, setRemoveBack
                 const file = event.target.files?.[0];
                 if (file) {
                   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+                    toast.error("Please select a JPEG, PNG, or WebP image under 10 MB.");
                     event.target.value = "";
                     return;
                   }
                   handleChange("image", file);
                 }
+                event.target.value = "";
               }} />
             </label>
           )}

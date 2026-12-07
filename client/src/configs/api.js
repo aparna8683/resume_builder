@@ -11,7 +11,7 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("token");
+    const token = sessionStorage.getItem("sessionToken") || localStorage.getItem("token");
     if (token) {
       config.headers = config.headers || {};
       config.headers.Authorization = token.startsWith("Bearer ")
@@ -28,6 +28,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem("token");
+      sessionStorage.removeItem("sessionToken");
       const endpoint = error.config?.url || "";
       const isAuthEndpoint = /\/api\/users\/(?:login|register|forgot-password|reset-password|data)(?:\?|$)/.test(endpoint);
       if (!isAuthEndpoint) window.dispatchEvent(new Event("auth:unauthorized"));

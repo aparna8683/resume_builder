@@ -1,5 +1,5 @@
-import React from "react";
-import { Mail, Phone, MapPin, Linkedin, Globe, User2 } from "lucide-react";
+import React, { useEffect, useMemo } from "react";
+import { Mail, Phone, MapPin, Linkedin, Globe } from "lucide-react";
 
 const formatDate = (dateStr) => {
   if (!dateStr) return "";
@@ -29,12 +29,20 @@ const MinimalImageTemplate = ({ data = {}, accentColor = "#4F46E5" }) => {
     skills = [],
   } = data;
 
-  const imageSrc =
-    typeof personal_info?.image === "string"
-      ? personal_info.image
-      : personal_info?.image && typeof personal_info.image === "object"
-      ? URL.createObjectURL(personal_info.image)
-      : null;
+  const imageValue = personal_info?.image;
+  const imageSrc = useMemo(() => {
+    if (typeof imageValue === "string") return imageValue;
+    if (typeof Blob !== "undefined" && imageValue instanceof Blob) {
+      return URL.createObjectURL(imageValue);
+    }
+    return null;
+  }, [imageValue]);
+
+  useEffect(() => {
+    if (imageSrc && imageSrc.startsWith("blob:")) {
+      return () => URL.revokeObjectURL(imageSrc);
+    }
+  }, [imageSrc]);
 
   return (
     <div className="bg-white text-slate-800 text-[13px] leading-relaxed">
