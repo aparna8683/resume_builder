@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sanitizeResumeUpdate } from "../controllers/resumeController.js";
 import { sanitizeParsedResume } from "../controllers/aiController.js";
+import { normalizeOrigin, parseAllowedOrigins } from "../configs/cors.js";
 
 test("accepts supported top-level resume fields", () => {
   assert.deepEqual(
@@ -90,4 +91,18 @@ test("sanitizes AI-parsed resume payloads against strict schema rules", () => {
   assert.deepEqual(sanitized.education, [
     { institution: "State Univ", degree: "B.S.", field: "", gpa: "", graduation_date: "" },
   ]);
+});
+
+test("normalizes CLIENT_URL origins with trailing slashes or quotes", () => {
+  assert.equal(
+    normalizeOrigin(" 'https://resume-builder-client-hspy.onrender.com/' "),
+    "https://resume-builder-client-hspy.onrender.com"
+  );
+  assert.deepEqual(
+    parseAllowedOrigins("https://resume-builder-client-hspy.onrender.com/, http://localhost:5173/"),
+    [
+      "https://resume-builder-client-hspy.onrender.com",
+      "http://localhost:5173",
+    ]
+  );
 });

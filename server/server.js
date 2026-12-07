@@ -4,6 +4,7 @@ import cors from "cors";
 import "dotenv/config";
 
 import connectDB from "./configs/db.js";
+import { normalizeOrigin, parseAllowedOrigins } from "./configs/cors.js";
 import userRouter from "./routes/userRoutes.js";
 import resumeRouter from "./routes/resumeRoutes.js";
 import aiRouter from "./routes/aiRouter.js";
@@ -11,24 +12,25 @@ import aiRouter from "./routes/aiRouter.js";
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
-const allowedOrigins = (process.env.CLIENT_URL || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = parseAllowedOrigins(process.env.CLIENT_URL || "");
 
 // CORS configuration
 app.use(
   cors({
     origin(origin, callback) {
+      const normalizedOrigin = normalizeOrigin(origin);
       if (
         !origin ||
         (process.env.NODE_ENV !== "production" &&
           allowedOrigins.length === 0) ||
-        allowedOrigins.includes(origin)
+        allowedOrigins.includes(normalizedOrigin)
       ) {
         return callback(null, true);
       }
 
+      console.warn(
+        `[CORS] Blocked origin "${origin}". Allowed origins: ${allowedOrigins.join(", ") || "(none)"}`
+      );
       const error = new Error(
         "Origin is not allowed by CORS. Configure CLIENT_URL with your frontend origin."
       );
