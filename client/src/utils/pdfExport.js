@@ -1,16 +1,12 @@
-const oklchToRgb = (match, lightness, chroma, hue, alpha) => {
-  const L = lightness.endsWith("%")
-    ? Number.parseFloat(lightness) / 100
-    : Number.parseFloat(lightness);
-  const C = Number.parseFloat(chroma);
-  let H = Number.parseFloat(hue);
-  if (hue.endsWith("turn")) H *= 360;
-  else if (hue.endsWith("rad")) H = (H * 180) / Math.PI;
-  else if (hue.endsWith("grad")) H *= 0.9;
+const parseUnitValue = (raw, percentScale = 1) => {
+  const trimmed = raw.trim();
+  if (trimmed.endsWith("%")) {
+    return (Number.parseFloat(trimmed) / 100) * percentScale;
+  }
+  return Number.parseFloat(trimmed);
+};
 
-  const radians = (H * Math.PI) / 180;
-  const a = C * Math.cos(radians);
-  const b = C * Math.sin(radians);
+const oklabChannelsToRgb = (L, a, b, alpha) => {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
@@ -26,20 +22,43 @@ const oklchToRgb = (match, lightness, chroma, hue, alpha) => {
       : 1.055 * clamped ** (1 / 2.4) - 0.055;
     return Math.round(encoded * 255);
   });
+
   const normalizedAlpha = alpha
-    ? (alpha.trim().endsWith("%")
-      ? Number.parseFloat(alpha) / 100
-      : Number.parseFloat(alpha))
+    ? parseUnitValue(alpha, 1)
     : null;
   return normalizedAlpha === null
     ? `rgb(${channels.join(", ")})`
     : `rgba(${channels.join(", ")}, ${normalizedAlpha})`;
 };
 
-const replaceOklch = (value) => value.replace(
-  /oklch\(\s*([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+(?:deg|rad|turn|grad)?)\s*(?:\/\s*([\d.]+%?))?\s*\)/gi,
-  oklchToRgb
-);
+const oklchToRgb = (_match, lightness, chroma, hue, alpha) => {
+  const L = parseUnitValue(lightness, 1);
+  const C = parseUnitValue(chroma, 0.4);
+  let H = Number.parseFloat(hue);
+  if (hue.endsWith("turn")) H *= 360;
+  else if (hue.endsWith("rad")) H = (H * 180) / Math.PI;
+  else if (hue.endsWith("grad")) H *= 0.9;
+
+  const radians = (H * Math.PI) / 180;
+  return oklabChannelsToRgb(L, C * Math.cos(radians), C * Math.sin(radians), alpha);
+};
+
+const oklabToRgb = (_match, lightness, aVal, bVal, alpha) => {
+  const L = parseUnitValue(lightness, 1);
+  const a = parseUnitValue(aVal, 0.4);
+  const b = parseUnitValue(bVal, 0.4);
+  return oklabChannelsToRgb(L, a, b, alpha);
+};
+
+const replaceModernColors = (value) => value
+  .replace(
+    /oklch\(\s*([\d.-]+%?)\s+([\d.-]+%?)\s+([\d.-]+(?:deg|rad|turn|grad)?)\s*(?:\/\s*([\d.-]+%?))?\s*\)/gi,
+    oklchToRgb
+  )
+  .replace(
+    /oklab\(\s*([\d.-]+%?)\s+([\d.-]+%?)\s+([\d.-]+%?)\s*(?:\/\s*([\d.-]+%?))?\s*\)/gi,
+    oklabToRgb
+  );
 
 const normalizeUnsupportedColors = (rootElement) => {
   const nodes = [rootElement, ...rootElement.querySelectorAll("*")];
@@ -49,8 +68,12 @@ const normalizeUnsupportedColors = (rootElement) => {
     for (let index = 0; index < computed.length; index += 1) {
       const property = computed[index];
       const value = computed.getPropertyValue(property);
-      if (value.includes("oklch(")) {
-        node.style.setProperty(property, replaceOklch(value));
+      if (value.includes("oklch(") || value.includes("oklab(")) {
+        node.style.setProperty(property, replaceModernColors(value));
+      } else if (value.includes("color-mix(")) {
+        if (property === "box-shadow" || property === "text-shadow") {
+          node.style.setProperty(property, "none");
+        }
       }
     }
   });
@@ -114,4 +137,70 @@ export const preparePdfExport = (rootElement) => {
   normalizeContactAlignment(rootElement);
 
   return rootElement;
+};
+
+/**
+ * Export a resume preview DOM element as a clean A4 PDF file.
+ */
+export const exportResumePdf = async ({ element, fullName }) => {
+  let container = null;
+  try {
+    await document.fonts?.ready;
+    const { default: html2pdf } = await import("html2pdf.js");
+    const exportElement = element.cloneNode(true);
+
+    container = document.createElement("div");
+    container.className = "resume-pdf-export-container";
+    container.appendChild(exportElement);
+    document.body.appendChild(container);
+
+    preparePdfExport(exportElement);
+
+    const name = fullName?.trim() || "Resume";
+    const cleanFileName = `${name.replace(/\s+/g, "_")}_Resume.pdf`.replace(
+      /[\\/:*?"<>|]+/g,
+      ""
+    );
+
+    const options = {
+      margin: 0,
+      filename: cleanFileName,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: "#ffffff",
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+        onclone: (clonedDocument) => {
+          const clonedContainer = clonedDocument.querySelector(".resume-pdf-export-container");
+          if (clonedContainer) {
+            clonedContainer.style.left = "0";
+            clonedContainer.style.top = "0";
+            clonedContainer.style.opacity = "1";
+            clonedContainer.style.visibility = "visible";
+            clonedContainer.style.zIndex = "99999";
+          }
+          if (clonedDocument.documentElement) {
+            clonedDocument.documentElement.style.background = "#ffffff";
+            clonedDocument.documentElement.style.color = "#0f172a";
+          }
+          if (clonedDocument.body) {
+            clonedDocument.body.style.background = "#ffffff";
+            clonedDocument.body.style.color = "#0f172a";
+          }
+        },
+      },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
+      pagebreak: { mode: ["css", "legacy"], avoid: ["section", "header", ".avoid-page-break"] },
+    };
+
+    await html2pdf().set(options).from(exportElement).save();
+  } finally {
+    if (container?.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+  }
 };

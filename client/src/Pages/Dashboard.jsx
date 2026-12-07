@@ -54,6 +54,7 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
+    document.title = "Dashboard | Resumify.ai";
     loadAllResumes();
   }, []);
 
@@ -94,7 +95,8 @@ const Dashboard = () => {
       toast.error("Please select a PDF file");
       return;
     }
-    if (pdfFile.type !== "application/pdf" || pdfFile.size > 10 * 1024 * 1024) {
+    const isPdf = pdfFile.type === "application/pdf" || pdfFile.name?.toLowerCase().endsWith(".pdf");
+    if (!isPdf || pdfFile.size > 10 * 1024 * 1024) {
       toast.error("Choose a PDF smaller than 10 MB.");
       return;
     }
@@ -105,8 +107,8 @@ const Dashboard = () => {
 
     try {
       setIsSubmitting(true);
-      const { default: pdfToText } = await import("react-pdftotext");
-      const resumeText = await pdfToText(pdfFile);
+      const { extractTextFromPdf } = await import("../utils/pdfTextExtract");
+      const resumeText = await extractTextFromPdf(pdfFile);
 
       if (!resumeText?.trim()) {
         toast.error("Could not extract readable text from this PDF");
@@ -192,6 +194,7 @@ const Dashboard = () => {
 
   // Import Sample Template (Quick Start)
   const handleImportSample = async () => {
+    let createdResumeId = null;
     try {
       setIsSubmitting(true);
       const sample = dummyResumeData[0];
@@ -200,17 +203,45 @@ const Dashboard = () => {
       });
 
       if (data?.resume?._id) {
+        createdResumeId = data.resume._id;
         await api.put("/api/resume/update", {
-          resumeId: data.resume._id,
+          resumeId: createdResumeId,
           resumeData: {
-            ...sample,
             title: "Alex Smith - Full Stack Dev",
+            template: sample.template,
+            accent_color: sample.accent_color,
+            professional_summary: sample.professional_summary,
+            skills: sample.skills,
+            personal_info: sample.personal_info,
+            experience: sample.experience.map((exp) => ({
+              company: exp.company,
+              position: exp.position,
+              start_date: exp.start_date,
+              end_date: exp.is_current ? "" : exp.end_date,
+              description: exp.description,
+              is_current: exp.is_current,
+            })),
+            education: sample.education.map((edu) => ({
+              institution: edu.institution,
+              degree: edu.degree,
+              field: edu.field,
+              gpa: edu.gpa,
+              graduation_date: edu.graduation_date,
+            })),
+            project: sample.project.map((proj) => ({
+              name: proj.name,
+              type: proj.type,
+              description: proj.description,
+            })),
           },
         });
         toast.success("Sample resume created!");
-        navigate(`/app/builder/${data.resume._id}`);
+        navigate(`/app/builder/${createdResumeId}`);
       }
     } catch (error) {
+      if (createdResumeId) {
+        await api.delete(`/api/resume/delete/${createdResumeId}`).catch(() => {});
+      }
       toast.error(error?.response?.data?.message || "Sample creation failed");
     } finally {
       setIsSubmitting(false);
@@ -610,13 +641,14 @@ const Dashboard = () => {
                     accept=".pdf"
                     className="hidden"
                     onChange={(e) => {
-                      const file = e.target.files[0];
+                      const file = e.target.files?.[0];
                       if (file) {
                         setPdfFile(file);
                         if (!title) {
                           setTitle(file.name.replace(/\.pdf$/i, ""));
                         }
                       }
+                      e.target.value = "";
                     }}
                   />
                 </label>

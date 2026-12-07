@@ -68,11 +68,14 @@ export const sanitizeResumeUpdate = (input) => {
 // Create Resume
 export const createResume = async (req, res) => {
   try {
-    const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 120) : "";
     const resume = await Resume.create({ userId: req.userId, title: title || "Untitled Resume" });
     return res.status(201).json({ message: "Resume created successfully", resume });
   } catch (error) {
     console.error("createResume error:", error);
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ message: error.message });
+    }
     return res.status(500).json({ message: "Resume creation failed" });
   }
 };
@@ -90,7 +93,8 @@ export const duplicateResume = async (req, res) => {
     delete copy.createdAt;
     delete copy.updatedAt;
     delete copy.__v;
-    copy.title = `${existing.title} (Copy)`;
+    const baseTitle = (existing.title || "Untitled Resume").trim().slice(0, 113).trim();
+    copy.title = `${baseTitle || "Untitled Resume"} (Copy)`;
     copy.public = false;
     const resume = await Resume.create(copy);
     return res.status(201).json({ message: "Resume duplicated successfully", resume });
@@ -180,10 +184,14 @@ export const updateResume = async (req, res) => {
 
       if (!imageUrl && fs.existsSync(image.path)) imageUrl = fileToBase64DataUri(image.path, image.mimetype);
       if (imageUrl) {
-        update.personal_info = {
-          ...(update.personal_info || {}),
-          image: imageUrl,
-        };
+        if (update.personal_info) {
+          update.personal_info = {
+            ...update.personal_info,
+            image: imageUrl,
+          };
+        } else {
+          update["personal_info.image"] = imageUrl;
+        }
       }
     }
 

@@ -18,12 +18,12 @@ const Hero = () => {
     <>
       <div className="min-h-screen pb-20">
         {/* Navbar */}
-        <nav className="z-50 flex items-center justify-between w-full py-4 px-6 md:px-16 lg:px-24 xl:px-40 text-sm">
-          <Link to="/" aria-label="Resumify.ai home" className="rounded-xl transition-transform hover:scale-[1.02]">
+        <nav className="z-50 flex items-center justify-between w-full py-4 px-5 sm:px-8 md:px-10 lg:px-20 xl:px-40 text-sm">
+          <Link to="/" aria-label="Resumify.ai home" className="shrink-0 rounded-xl transition-transform hover:scale-[1.02]">
             <img src="/logo.svg" alt="Resumify.ai - AI Resume Suite" className="h-11 w-auto" />
           </Link>
 
-          <div className="hidden md:flex items-center gap-8 transition duration-500 text-slate-800">
+          <div className="hidden md:flex items-center gap-5 lg:gap-8 transition duration-500 text-slate-800">
             <a href="#" className="hover:text-indigo-600 transition">
               Home
             </a>
@@ -38,19 +38,19 @@ const Hero = () => {
             </a>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             {!user ? (
               <>
                 <Link
                   to="/login?state=register"
-                  className="hidden md:block px-6 py-2 bg-indigo-500 hover:bg-indigo-700 active:scale-95 transition-all rounded-full text-white"
+                  className="hidden md:block whitespace-nowrap px-5 lg:px-6 py-2 bg-indigo-500 hover:bg-indigo-700 active:scale-95 transition-all rounded-full text-white"
                 >
                   Get started
                 </Link>
 
                 <Link
                   to="/login?state=login"
-                  className="hidden md:block px-6 py-2 border active:scale-95 hover:bg-slate-50 transition-all rounded-full text-slate-700 hover:text-slate-900"
+                  className="hidden md:block whitespace-nowrap px-5 lg:px-6 py-2 border active:scale-95 hover:bg-slate-50 transition-all rounded-full text-slate-700 hover:text-slate-900"
                 >
                   Login
                 </Link>
@@ -58,7 +58,7 @@ const Hero = () => {
             ) : (
               <Link
                 to="/app"
-                className="hidden md:block px-8 py-2 bg-indigo-500 hover:bg-indigo-700 active:scale-95 transition-all rounded-full text-white"
+                className="hidden md:block whitespace-nowrap px-7 lg:px-8 py-2 bg-indigo-500 hover:bg-indigo-700 active:scale-95 transition-all rounded-full text-white"
               >
                 Dashboard
               </Link>
@@ -225,9 +225,12 @@ const Hero = () => {
               </svg>
             </Link>
 
-            <button className="flex items-center gap-2 border border-slate-400 hover:bg-indigo-50 transition rounded-full px-7 h-12 text-slate-700">
+            <Link
+              to="/demo"
+              className="flex items-center gap-2 border border-slate-400 hover:bg-indigo-50 transition rounded-full px-7 h-12 text-slate-700"
+            >
               <span>Try demo</span>
-            </button>
+            </Link>
           </div>
 
           {/* Tagline */}

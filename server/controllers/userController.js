@@ -30,6 +30,7 @@ const cookieOptions = (rememberMe = false) => {
 };
 
 const setSessionCookie = (res, user, rememberMe = false) => {
+  res.set("Cache-Control", "no-store");
   res.cookie(SESSION_COOKIE, generateToken(user, rememberMe), cookieOptions(rememberMe));
 };
 
@@ -75,11 +76,16 @@ export const registeredUser = async (req, res) => {
     return res.status(201).json({
       message: "Account created successfully",
       user: publicUser(newUser),
+      // Short-lived fallback for environments that block or strip cookies.
+      sessionToken: generateToken(newUser),
     });
   } catch (error) {
     console.error("REGISTER ERROR:", error);
     if (error?.code === 11000) {
       return res.status(409).json({ message: "A user with this email already exists" });
+    }
+    if (error?.name === "ValidationError") {
+      return res.status(400).json({ message: error.message });
     }
     return res.status(500).json({ message: error.message || "Registration failed" });
   }
@@ -110,6 +116,9 @@ export const loginUser = async (req, res) => {
     return res.status(200).json({
       message: "Logged in successfully",
       user: publicUser(user),
+      // The browser prefers the HttpOnly cookie; the client uses this only if
+      // its immediate session check proves that the cookie was not retained.
+      sessionToken: generateToken(user),
     });
   } catch (error) {
     console.error("LOGIN ERROR:", error);

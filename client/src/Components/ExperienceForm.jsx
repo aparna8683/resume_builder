@@ -185,7 +185,7 @@ const ExperienceForm = ({ data = [], onChange }) => {
                   </label>
                   <input
                     type="month"
-                    value={exp.start_date || ""}
+                    value={/^\d{4}-\d{2}$/.test(exp.start_date || "") ? exp.start_date : ""}
                     onChange={(e) => updateExperience(index, "start_date", e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition"
                   />
@@ -197,7 +197,7 @@ const ExperienceForm = ({ data = [], onChange }) => {
                   </label>
                   <input
                     type="month"
-                    value={exp.end_date || ""}
+                    value={!exp.is_current && /^\d{4}-\d{2}$/.test(exp.end_date || "") ? exp.end_date : ""}
                     disabled={exp.is_current}
                     onChange={(e) => updateExperience(index, "end_date", e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition disabled:bg-slate-100 disabled:text-slate-400"

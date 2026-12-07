@@ -85,6 +85,7 @@ const App = () => {
           <Route path="builder/:resumeId" element={<ResumeBuilder />} />
         </Route>
         <Route path="/view/:resumeId" element={<Preview />} />
+        <Route path="/demo" element={<Preview demoMode />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

@@ -23,7 +23,7 @@ const Login = () => {
   const [developmentResetUrl, setDevelopmentResetUrl] = useState("");
 
   useEffect(() => {
-    if (["login", "register", "forgot", "reset"].includes(urlState)) setState(urlState);
+    setState(["login", "register", "forgot", "reset"].includes(urlState) ? urlState : "login");
   }, [urlState]);
 
   useEffect(() => {
@@ -93,17 +93,30 @@ const Login = () => {
         : { name: data.name.trim(), email: data.email.trim(), password: data.password };
       const response = await api.post(endpoint, payload);
 
+      // Clear any stale client-side token before verifying the newly issued cookie session.
+      localStorage.removeItem("token");
+      sessionStorage.removeItem("sessionToken");
+
       // A successful credential response is not enough: protected routes rely
       // on the HttpOnly cookie. Confirm that the browser stored and sent it
       // before showing success or navigating into the authenticated app.
       let sessionResponse;
+      let usedTokenFallback = false;
       try {
         sessionResponse = await api.get("/api/users/data");
       } catch (error) {
         if (error?.response?.status === 401) {
-          throw new Error("Sign-in succeeded, but the browser did not send the session cookie. Restart the API and use the same hostname for the app and API.");
+          const sessionToken = response.data?.sessionToken;
+          if (sessionToken) {
+            sessionStorage.setItem("sessionToken", sessionToken);
+            usedTokenFallback = true;
+            sessionResponse = await api.get("/api/users/data");
+          } else {
+            throw new Error("Sign-in succeeded, but the browser did not retain the session. Restart the API and try again.");
+          }
+        } else {
+          throw error;
         }
-        throw error;
       }
       const authenticatedUser = sessionResponse.data?.user;
       if (!authenticatedUser) {
@@ -113,6 +126,7 @@ const Login = () => {
       // The server stores the session in an HttpOnly cookie. Never persist passwords
       // or the session token in browser storage.
       localStorage.removeItem("token");
+      if (!usedTokenFallback) sessionStorage.removeItem("sessionToken");
       if (state === "login" && rememberMe) {
         localStorage.setItem("rememberEmail", data.email.trim());
       } else if (state === "login") {

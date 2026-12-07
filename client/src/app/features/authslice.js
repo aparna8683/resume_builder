@@ -16,6 +16,7 @@ const authSlice = createSlice({
             state.token = null;
             state.user = null;
             localStorage.removeItem("token");
+            sessionStorage.removeItem("sessionToken");
         },
         setLoading: (state, action) => {
              state.loading = action.payload;
