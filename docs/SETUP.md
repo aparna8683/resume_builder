@@ -49,9 +49,9 @@ The Vite development proxy sends `/api` requests to `http://localhost:5000`. Ove
 
 1. Deploy the `server` directory as a Node.js service and provide `MONGO_URI`, `JWT_SECRET`, and `CLIENT_URL` as platform environment variables.
 2. Set `NODE_ENV=production` and configure `CLIENT_URL` with the exact frontend origin (comma-separated if multiple origins are used).
-3. Deploy the `client` directory as a static Vite site using `npm ci` and `npm run build`.
+3. Deploy the `client` directory as a static Vite site using `npm ci` and `npm run build` (publish directory: `dist`). On Render Static Sites, add a Rewrite rule (`Source: /*`, `Destination: /index.html`, `Action: Rewrite`) so direct loads of `/login`, `/app`, `/demo`, and `/view/:resumeId` work instead of returning 404.
 4. If frontend and API use the same origin, configure the hosting platform or reverse proxy to forward `/api` to the API service and leave `VITE_BASE_URL` empty.
-5. If frontend and API use different origins, set `VITE_BASE_URL` to the API origin before building the frontend and include the frontend origin in `CLIENT_URL`.
+5. If frontend and API use different origins, set `VITE_BASE_URL` to the API origin before building the frontend, set `CLIENT_URL` on the API service to the frontend origin, and set `COOKIE_SAME_SITE=none` so cross-site session cookies work.
 
 Never commit `.env` files or expose `JWT_SECRET`, AI provider keys, or the ImageKit private key to the browser.
 
